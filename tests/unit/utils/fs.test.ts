@@ -1,4 +1,25 @@
-import { pathMatchesPattern } from "src/utils/fs";
+import { minimatch } from "minimatch";
+
+import { createPathMatcher, pathMatchesPattern } from "src/utils/fs";
+
+describe("createPathMatcher", () => {
+    test.each(["", "foo", "**/*.md", "Архив/**", "!foo/**", "#draft", "**/.hidden/*"])(
+        "preserves prefix and glob semantics across files for %j",
+        (pattern) => {
+            const matches = createPathMatcher(pattern);
+            for (const path of [
+                "foo/a.md",
+                "foobar/b.md",
+                "Архив/я.txt",
+                "#draft",
+                ".hidden/x.md",
+                "foo/a.md",
+            ]) {
+                expect(matches(path)).toBe(path.startsWith(pattern) || minimatch(path, pattern));
+            }
+        },
+    );
+});
 
 describe("pathMatchesPattern", () => {
     test("Paths that match", () => {

@@ -24,6 +24,7 @@ import { SRAlgorithm } from "src/scheduling/algorithms/base/sr-algorithm";
 import { SrsAlgorithmFsrs } from "src/scheduling/algorithms/fsrs/sr-algorithm-fsrs";
 import { ObsidianVaultNoteLinkInfoFinder } from "src/scheduling/algorithms/osr/obsidian-vault-notelink-info-finder";
 import { SRAlgorithmOsr } from "src/scheduling/algorithms/osr/srs-algorithm-osr";
+import { createPathMatcher } from "src/utils/fs";
 
 /**
  * Manages all the data related systems of the Spaced Repetition plugin and exposes them to the other parts of the plugin.
@@ -128,15 +129,10 @@ export class DataManager {
             this.osrCore.loadInitialStateOfCore();
 
             const notes: TFile[] = this.plugin.app.vault.getMarkdownFiles();
+            const ignoredFolders =
+                this.settingsManager.settings.noteFoldersToIgnore.map(createPathMatcher);
             for (const noteFile of notes) {
-                // Skip files in the note ignore folder
-                if (
-                    SettingsUtil.isPathInFoldersToIgnore(
-                        this.settingsManager.settings,
-                        noteFile.path,
-                    )
-                )
-                    continue;
+                if (ignoredFolders.some((matches) => matches(noteFile.path))) continue;
 
                 const file: SRNoteTFile = this.createSRNoteTFile(noteFile);
                 await this.osrCore.processFile(file);
