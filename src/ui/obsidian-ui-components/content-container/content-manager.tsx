@@ -8,7 +8,7 @@ import { Deck } from "src/data/data-structures/deck/deck";
 import { SRSettings } from "src/data/settings";
 import { t } from "src/lang/helpers";
 import SRPlugin from "src/main";
-import { Note } from "src/note/note";
+import { Note, NoteChangedError } from "src/note/note";
 import { RepItemScheduleInfo } from "src/scheduling/algorithms/base/rep-item-schedule-info";
 import { ReviewResponse } from "src/scheduling/algorithms/base/repetition-item";
 import {
@@ -316,6 +316,18 @@ export default class ContentManager {
 
     // MARK: Card button handlers
 
+    private async saveCardChange(action: () => Promise<void>): Promise<boolean> {
+        try {
+            await action();
+            return true;
+        } catch (error) {
+            if (!(error instanceof NoteChangedError)) throw error;
+            new Notice(t("NOTE_CHANGED_DURING_REVIEW"));
+            await this._showDecksList(true);
+            return false;
+        }
+    }
+
     public _deleteCurrentCard() {
         if (
             this.sessionData === null ||
@@ -341,7 +353,10 @@ export default class ContentManager {
             t("CANCEL"),
             async () => {
                 if (this.sessionData === null || this.reviewSequencer === null) return;
-                await this.reviewSequencer.deleteCurrentCardFromNote();
+                const saved = await this.saveCardChange(() =>
+                    this.reviewSequencer.deleteCurrentCardFromNote(),
+                );
+                if (!saved) return;
                 await this._showNextCard();
             },
         ).open();
@@ -390,7 +405,10 @@ export default class ContentManager {
         await editModal
             .then(async (modifiedCardText) => {
                 if (this.reviewSequencer === null) return;
-                await this.reviewSequencer.updateCurrentQuestionTextAndCards(modifiedCardText);
+                const saved = await this.saveCardChange(() =>
+                    this.reviewSequencer.updateCurrentQuestionTextAndCards(modifiedCardText),
+                );
+                if (!saved) return;
                 this.uiManager.setUIState(currentUIState);
 
                 if (this.sessionData !== null) {
@@ -486,8 +504,8 @@ export default class ContentManager {
         }
         this.lastPressedOnProcessReview = timeNow;
 
-        await this.reviewSequencer.processReview(response);
-        await this._showNextCard();
+        const saved = await this.saveCardChange(() => this.reviewSequencer.processReview(response));
+        if (saved) await this._showNextCard();
     }
 
     // MARK: Deck button handlers

@@ -34,7 +34,7 @@ export class NoteFileLoader {
             onlyKeepQuestionsWithTopicPath,
         );
 
-        const result: Note = new Note(noteFile, questionList);
+        const result: Note = new Note(noteFile, questionList, questionParser.noteText);
         return result;
     }
 }

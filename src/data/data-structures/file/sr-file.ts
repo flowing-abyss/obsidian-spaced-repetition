@@ -27,7 +27,7 @@ export interface ISRFile {
     getTextDirection(): TextDirection;
     cachedRead(): Promise<string>;
     read(): Promise<string>;
-    write(content: string): Promise<void>;
+    process(update: (text: string) => string): Promise<string>;
 }
 
 // The Obsidian frontmatter cache doesn't include the line number for the specific tag.
@@ -206,7 +206,7 @@ export abstract class SRTFile implements ISRFile {
         return result;
     }
 
-    // For parsing only. Read-modify-write operations must use read().
+    // For parsing only. Use process() to update the current text atomically.
     cachedRead(): Promise<string> {
         return this.vault.cachedRead(this.file);
     }
@@ -220,13 +220,7 @@ export abstract class SRTFile implements ISRFile {
         return await this.vault.read(this.file);
     }
 
-    /**
-     * Writes the content to the file in the Obsidian vault.
-     *
-     * @param {string} content - The content to write to the file.
-     * @returns {Promise<void>} - A promise that resolves when the content is written to the file.
-     */
-    async write(content: string): Promise<void> {
-        await this.vault.modify(this.file, content);
+    process(update: (text: string) => string): Promise<string> {
+        return this.vault.process(this.file, update);
     }
 }

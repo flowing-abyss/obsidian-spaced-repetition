@@ -305,11 +305,15 @@ export class Question {
     }
 
     async writeQuestion(settings: SRSettings): Promise<void> {
-        const fileText: string = await this.note.file.read();
-
-        const newText: string = this.updateQuestionWithinNoteText(fileText, settings);
-        await this.note.file.write(newText);
-        this.hasChanged = false;
+        const previous = this.questionText;
+        try {
+            await this.note.update((text) => this.updateQuestionWithinNoteText(text, settings));
+            this.hasChanged = false;
+        } catch (error) {
+            // The transform updates questionText before the vault finishes writing.
+            this.questionText = previous;
+            throw error;
+        }
     }
 
     formatTopicPathList(): string {

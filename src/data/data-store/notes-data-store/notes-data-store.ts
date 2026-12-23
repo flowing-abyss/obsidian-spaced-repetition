@@ -88,10 +88,7 @@ export class NotesDataStore implements IDataStore {
      * @returns
      */
     async write(question: Question): Promise<void> {
-        const fileText: string = await question.note.file.read();
-        const newText: string = question.updateQuestionWithinNoteText(fileText, this.settings);
-        await question.note.file.write(newText);
-        question.hasChanged = false;
+        await question.writeQuestion(this.settings);
     }
 
     /**
@@ -101,13 +98,9 @@ export class NotesDataStore implements IDataStore {
      * @returns
      */
     async delete(question: Question): Promise<void> {
-        const fileText: string = await question.note.file.read();
-        const originalText: string = question.questionText.original;
-        const newText = MultiLineTextFinder.findAndReplace(fileText, originalText, "");
-
-        // Only write if note hasn't changed
-        if (newText) {
-            await question.note.file.write(newText);
-        }
+        const originalText = question.questionText.original;
+        await question.note.update(
+            (text) => MultiLineTextFinder.findAndReplace(text, originalText, "") ?? text,
+        );
     }
 }

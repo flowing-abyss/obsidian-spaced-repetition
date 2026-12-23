@@ -12,9 +12,11 @@ import {
 } from "src/data/data-structures/deck/deck-tree-iterator";
 import { TopicPath } from "src/data/data-structures/deck/topic-path";
 import { DEFAULT_SETTINGS, SRSettings } from "src/data/settings";
+import { NoteChangedError } from "src/note/note";
 import { RepItemState, ReviewResponse } from "src/scheduling/algorithms/base/repetition-item";
 import { SRAlgorithm } from "src/scheduling/algorithms/base/sr-algorithm";
 import { RepItemScheduleInfoFsrs } from "src/scheduling/algorithms/fsrs/rep-item-schedule-info-fsrs";
+import { SrsAlgorithmFsrs } from "src/scheduling/algorithms/fsrs/sr-algorithm-fsrs";
 import { CardDueDateHistogram } from "src/scheduling/due-date-histogram";
 import {
     DeckStats,
@@ -281,6 +283,69 @@ function skipThenCheckCardFront(sequencer: IFlashcardReviewSequencer, expectedFr
 // Do this before each test, as some tests change the "current" date
 beforeEach(() => {
     setupStaticDateProvider20230906();
+});
+
+describe("writing cards from cached notes", () => {
+    async function setup(text: string, cached = text) {
+        const c = TestContext.Create(
+            orderDueFirstSequential,
+            FlashcardReviewMode.Review,
+            { ...DEFAULT_SETTINGS, burySiblingCards: false },
+            "#flashcards\n" + text,
+        );
+        c.reviewSequencer = new FlashcardReviewSequencer(
+            c.reviewMode,
+            new DeckTreeIterator(c.iteratorOrder, null),
+            c.settings,
+            new SrsAlgorithmFsrs(c.settings),
+            c.questionPostponementList,
+            new CardDueDateHistogram(),
+        );
+        jest.spyOn(c.file, "cachedRead").mockResolvedValueOnce("#flashcards\n" + cached);
+        await c.setSequencerDeckTreeFromOriginalText();
+        return c;
+    }
+
+    test.each([
+        "Q::A extended",
+        "Q::A <!--SR:!2023-08-05,4,270-->",
+        "Q::A\n<!--SR:!2023-08-05,4,270-->",
+    ])("refuses stale ratings, edits and deletes for %j", async (current) => {
+        const { file, reviewSequencer: seq } = await setup(current, "Q::A");
+        const card = seq.currentCard;
+        const schedule = card.scheduleInfo;
+        const write = jest.spyOn(file, "write");
+        await expect(seq.processReview(ReviewResponse.Good)).rejects.toThrow(NoteChangedError);
+        expect(card.scheduleInfo).toBe(schedule);
+        await expect(seq.updateCurrentQuestionTextAndCards("Q::B")).rejects.toThrow(
+            NoteChangedError,
+        );
+        expect(seq.currentQuestion.questionText.actualQuestion).toBe("Q::A");
+        await expect(seq.deleteCurrentCardFromNote()).rejects.toThrow(NoteChangedError);
+        expect(seq.currentCard).toBe(card);
+        expect(write).not.toHaveBeenCalled();
+        expect(file.content).toBe("#flashcards\n" + current);
+    });
+
+    test("can rate both sides and another card after its own FSRS writes", async () => {
+        const { file, reviewSequencer: seq } = await setup("Q:::A\nQ2::A2");
+        for (let i = 0; i < 3; i++) await seq.processReview(ReviewResponse.Easy);
+        expect(seq.hasCurrentCard).toBe(false);
+        expect(file.content.match(/!fsrs,/g)).toHaveLength(3);
+    });
+
+    test("a failed vault write leaves the same card ready for a retry", async () => {
+        const { file, reviewSequencer: seq } = await setup("Q::A");
+        const card = seq.currentCard;
+        const previous = card.scheduleInfo;
+        jest.spyOn(file, "write").mockRejectedValueOnce(new Error("write failed"));
+        await expect(seq.processReview(ReviewResponse.Easy)).rejects.toThrow("write failed");
+        expect(seq.currentCard).toBe(card);
+        expect(card.scheduleInfo).toBe(previous);
+        expect(seq.currentQuestion.questionText.original).toBe("Q::A");
+        await seq.processReview(ReviewResponse.Easy);
+        expect(file.content).toContain("!fsrs,");
+    });
 });
 
 describe("setDeckTree", () => {

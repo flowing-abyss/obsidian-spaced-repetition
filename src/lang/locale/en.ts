@@ -18,6 +18,8 @@ const en: IBaseLocale = {
     TOTAL: "Total",
     BACK: "Back",
     SKIP: "Skip",
+    NOTE_CHANGED_DURING_REVIEW:
+        "The note changed. Your action was not saved. Reopen the deck to review the latest version.",
     EDIT_CARD: "Edit Card",
     RESET_CARD_PROGRESS: "Reset card's progress",
     HARD: "Hard",

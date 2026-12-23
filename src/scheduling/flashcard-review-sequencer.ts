@@ -293,7 +293,13 @@ export class FlashcardReviewSequencer implements IFlashcardReviewSequencer {
             shortTermRequeue = this.getShortTermRequeueMode(this.currentCard.scheduleInfo);
 
             // Update the source file with the updated schedule
-            await DataStore.getInstance().writeSchedule(this.currentQuestion);
+            const card = this.currentCard;
+            try {
+                await DataStore.getInstance().writeSchedule(this.currentQuestion);
+            } catch (error) {
+                card.scheduleInfo = oldSchedule;
+                throw error;
+            }
 
             if (oldSchedule) {
                 const now: number = globalDateProvider.now.valueOf();
@@ -436,9 +442,14 @@ export class FlashcardReviewSequencer implements IFlashcardReviewSequencer {
             this.settings,
         );
 
+        const previousText = q.actualQuestion;
         q.actualQuestion = text;
-
-        await this.currentQuestion.writeQuestion(this.settings);
+        try {
+            await question.writeQuestion(this.settings);
+        } catch (error) {
+            q.actualQuestion = previousText;
+            throw error;
+        }
 
         if (cardFrontBackList.length !== question.cards.length) {
             console.warn("SR: Cards count does not match question text. Skipping redraw.");

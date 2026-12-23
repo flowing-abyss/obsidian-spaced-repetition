@@ -156,6 +156,12 @@ export class UnitTestSRFile implements ISRNoteTFile {
         });
     }
 
+    async process(update: (text: string) => string): Promise<string> {
+        const updated = update(await this.read());
+        await this.write(updated);
+        return updated;
+    }
+
     async write(content: string): Promise<void> {
         return new Promise((resolve) => {
             this.content = content;

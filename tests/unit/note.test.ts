@@ -56,6 +56,19 @@ Q3:::A3
 });
 
 describe("writeNoteFile", () => {
+    test("defers automatic repair if the file changes just before writing", async () => {
+        const file = new UnitTestSRFile(
+            "#flashcards/test\nQ::A\n<!--SR:!2023-09-02,4,270!2023-09-02,5,270-->",
+        );
+        const note = await noteFileLoader.load(file, TextDirection.Ltr, TopicPath.emptyPath);
+        expect(note.hasChanged).toBe(true);
+        const write = jest.spyOn(file, "write");
+        file.content = "#flashcards/test\nQ::Updated answer";
+        await note.writeNoteFile(DEFAULT_SETTINGS);
+        expect(write).not.toHaveBeenCalled();
+        expect(file.content).toBe("#flashcards/test\nQ::Updated answer");
+    });
+
     test("Multiple questions, some with too many schedule details", async () => {
         const originalText: string = `#flashcards/test
 Q1::A1

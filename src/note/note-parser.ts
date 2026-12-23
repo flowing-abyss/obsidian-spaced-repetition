@@ -26,7 +26,7 @@ export class NoteParser {
             true,
         );
 
-        const result: Note = new Note(noteFile, questions);
+        const result: Note = new Note(noteFile, questions, questionParser.noteText);
         return result;
     }
 }
