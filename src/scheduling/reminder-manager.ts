@@ -128,10 +128,15 @@ export class ReminderManager {
 
             await this.uiManager.notifyReviewReminder();
 
-            if (this.dataManager.data.settings.reviewReminderAutoOpen) {
-                // Attention and navigation are separate concerns: users can keep the reminder
-                // signal without consenting to review auto-open, or enable both together.
-                await this.uiManager.openDeckContainer(FlashcardReviewMode.Review);
+            // The reminder already synced the vault. The user may have opened review
+            // while the notification sound was playing.
+            if (
+                this.dataManager.data.settings.reviewReminderAutoOpen &&
+                !this.dataManager.syncLock &&
+                this.uiManager.uiState === UIState.Closed &&
+                !this.uiManager.isSRInFocus
+            ) {
+                await this.uiManager.openDeckContainerFromSyncedVault(FlashcardReviewMode.Review);
             }
         } finally {
             this.isReviewReminderChecking = false;

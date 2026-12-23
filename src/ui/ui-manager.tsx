@@ -405,11 +405,17 @@ export class UIManager {
         if (this.plugin.dataManager.syncLock) {
             return;
         }
+        await this.plugin.dataManager.sync();
+        await this.openDeckContainerFromSyncedVault(mode, singleNote);
+    }
+
+    public async openDeckContainerFromSyncedVault(
+        mode: FlashcardReviewMode,
+        singleNote?: TFile,
+    ): Promise<void> {
         // We foreground Obsidian before and after opening review so reminder-driven auto-open is
         // less likely to leave the tab or modal hidden behind another desktop app.
         this.focusObsidianWindow();
-        await this.plugin.dataManager.sync();
-
         const settings = this.settingsManager.settings;
 
         const isMobile = Platform.isMobile || EmulatedPlatform().isMobile;

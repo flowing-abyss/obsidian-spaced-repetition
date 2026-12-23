@@ -49,13 +49,16 @@ export class ReviewQueueLoader {
         this.reviewMode = reviewMode;
     }
 
-    public async loadReviewQueue(): Promise<IFlashcardReviewSequencer> {
-        if (this.plugin === null || this.plugin.dataManager.osrCore === null)
-            throw new Error("SR plugin or OSR app core not initialized!!!");
-
+    public async reloadReviewQueue(): Promise<IFlashcardReviewSequencer> {
         if (!this.plugin.dataManager.syncLock) {
             await this.plugin.dataManager.sync();
         }
+        return this.buildReviewQueue();
+    }
+
+    public async buildReviewQueue(): Promise<IFlashcardReviewSequencer> {
+        if (this.plugin === null || this.plugin.dataManager.osrCore === null)
+            throw new Error("SR plugin or OSR app core not initialized!!!");
 
         let deckTree: Deck;
         let remainingDeckTree: Deck;
