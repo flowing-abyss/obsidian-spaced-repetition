@@ -139,8 +139,7 @@ export default class ContentManager {
     }
 
     public async open() {
-        // The vault was synced before opening the modal or tab.
-        this.reviewSequencer = await this.reviewQueueLoader.buildReviewQueue();
+        this.reviewSequencer = await this.reviewQueueLoader.loadReviewQueue();
 
         // Determine if the card view should be opened immediately
         const subdecksWithCardsInQueue: Deck[] = this.reviewSequencer.getSubDecksWithCardsInQueue(
@@ -184,7 +183,7 @@ export default class ContentManager {
     private async _showDecksList(reloadReviewQueue: boolean = false): Promise<void> {
         this._clearPendingResumeTimeout();
         if (reloadReviewQueue) {
-            this.reviewSequencer = await this.reviewQueueLoader.reloadReviewQueue();
+            this.reviewSequencer = await this.reviewQueueLoader.loadReviewQueue();
         }
         if (this.reviewSequencer === null) return;
         this.cardContainer.closeSession();
@@ -506,7 +505,7 @@ export default class ContentManager {
     private async _changeReviewMode(reviewMode: FlashcardReviewMode) {
         this.reviewQueueLoader.setReviewMode(reviewMode);
         this.reviewMode = reviewMode;
-        this.reviewSequencer = await this.reviewQueueLoader.reloadReviewQueue();
+        this.reviewSequencer = await this.reviewQueueLoader.loadReviewQueue();
         this.deckContainer.closeList();
         await this._showDecksList();
     }

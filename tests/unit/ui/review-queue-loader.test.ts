@@ -7,7 +7,7 @@ import { ReviewQueueLoader } from "src/ui/review-queue-loader";
 
 import { unitTestSetupStandardDataStoreAlgorithm } from "../helpers/unit-test-setup";
 
-test("opening uses the synced decks and subsequent reloads use fresh decks", async () => {
+function setup() {
     unitTestSetupStandardDataStoreAlgorithm(DEFAULT_SETTINGS);
     const initial = new Deck("root", null);
     const core = { reviewableDeckTree: initial, remainingDeckTree: new Deck("root", null) };
@@ -20,17 +20,30 @@ test("opening uses the synced decks and subsequent reloads use fresh decks", asy
     } as unknown as SRPlugin;
     const loader = new ReviewQueueLoader(plugin, core as OsrCore, null, FlashcardReviewMode.Review);
 
-    const opened = await loader.buildReviewQueue();
+    return { loader, sync, initial, core };
+}
+
+test("restoring a tab and changing mode refresh the initial synced decks", async () => {
+    const { loader, sync, initial, core } = setup();
+    const opened = await loader.loadReviewQueue();
     expect(opened.originalDeckTree).toBe(initial);
     expect(sync).not.toHaveBeenCalled();
 
-    loader.setReviewMode(FlashcardReviewMode.Cram);
-    const switched = await loader.reloadReviewQueue();
+    const restored = await loader.loadReviewQueue();
     expect(sync).toHaveBeenCalledTimes(1);
-    expect(switched.originalDeckTree).toBe(core.reviewableDeckTree);
-    expect(switched.originalDeckTree).not.toBe(initial);
+    expect(restored.originalDeckTree).toBe(core.reviewableDeckTree);
+    expect(restored.originalDeckTree).not.toBe(initial);
 
-    const refreshed = await loader.reloadReviewQueue();
+    loader.setReviewMode(FlashcardReviewMode.Cram);
+    const refreshed = await loader.loadReviewQueue();
     expect(sync).toHaveBeenCalledTimes(2);
-    expect(refreshed.originalDeckTree).not.toBe(switched.originalDeckTree);
+    expect(refreshed.originalDeckTree).not.toBe(restored.originalDeckTree);
+});
+
+test("revealing an existing tab expires the unused sync before a later restore", async () => {
+    const { loader, sync, initial } = setup();
+    loader.invalidateInitialSync();
+    const restored = await loader.loadReviewQueue();
+    expect(sync).toHaveBeenCalledTimes(1);
+    expect(restored.originalDeckTree).not.toBe(initial);
 });

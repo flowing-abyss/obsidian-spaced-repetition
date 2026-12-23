@@ -24,6 +24,7 @@ export class ReviewQueueLoader {
     private osrCore: OsrCore;
     private singleNote: TFile | null = null;
     private reviewMode: FlashcardReviewMode;
+    private initialSyncAvailable = true;
 
     constructor(
         plugin: SRPlugin,
@@ -49,16 +50,21 @@ export class ReviewQueueLoader {
         this.reviewMode = reviewMode;
     }
 
-    public async reloadReviewQueue(): Promise<IFlashcardReviewSequencer> {
-        if (!this.plugin.dataManager.syncLock) {
-            await this.plugin.dataManager.sync();
-        }
-        return this.buildReviewQueue();
+    public invalidateInitialSync(): void {
+        this.initialSyncAvailable = false;
     }
 
-    public async buildReviewQueue(): Promise<IFlashcardReviewSequencer> {
+    public async loadReviewQueue(): Promise<IFlashcardReviewSequencer> {
         if (this.plugin === null || this.plugin.dataManager.osrCore === null)
             throw new Error("SR plugin or OSR app core not initialized!!!");
+
+        // Only the first opening belongs to the command that synced the vault.
+        // Obsidian may reuse this loader later when restoring a tab.
+        if (this.initialSyncAvailable) {
+            this.invalidateInitialSync();
+        } else if (!this.plugin.dataManager.syncLock) {
+            await this.plugin.dataManager.sync();
+        }
 
         let deckTree: Deck;
         let remainingDeckTree: Deck;

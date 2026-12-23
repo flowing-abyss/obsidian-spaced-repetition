@@ -131,7 +131,9 @@ export class ReminderManager {
             // The reminder already synced the vault. The user may have opened review
             // while the notification sound was playing.
             if (
+                this.dataManager.data.settings.enableReviewReminders &&
                 this.dataManager.data.settings.reviewReminderAutoOpen &&
+                !this.isUserEditingText() &&
                 !this.dataManager.syncLock &&
                 this.uiManager.uiState === UIState.Closed &&
                 !this.uiManager.isSRInFocus

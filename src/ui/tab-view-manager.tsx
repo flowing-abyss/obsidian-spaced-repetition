@@ -60,7 +60,13 @@ export default class TabViewManager {
     public async openSRTabView(reviewQueueLoader: ReviewQueueLoader) {
         this.reviewQueueLoader = reviewQueueLoader;
 
-        await this.openTabView(SR_TAB_VIEW, true);
+        try {
+            await this.openTabView(SR_TAB_VIEW, true);
+        } finally {
+            // Revealing an existing tab doesn't consume the initial sync. Don't
+            // let a subsequent workspace restore reuse it.
+            reviewQueueLoader.invalidateInitialSync();
+        }
     }
 
     /**
