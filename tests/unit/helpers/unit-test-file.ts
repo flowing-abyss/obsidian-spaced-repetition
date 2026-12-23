@@ -146,6 +146,10 @@ export class UnitTestSRFile implements ISRNoteTFile {
         return TextDirection.Unspecified;
     }
 
+    cachedRead(): Promise<string> {
+        return Promise.resolve(this.content);
+    }
+
     async read(): Promise<string> {
         return new Promise((resolve) => {
             resolve(this.content);

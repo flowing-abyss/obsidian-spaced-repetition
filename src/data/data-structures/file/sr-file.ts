@@ -25,6 +25,7 @@ export interface ISRFile {
     getAllTagsFromCache(): string[];
     getAllTagsFromText(): TagCache[];
     getTextDirection(): TextDirection;
+    cachedRead(): Promise<string>;
     read(): Promise<string>;
     write(content: string): Promise<void>;
 }
@@ -203,6 +204,11 @@ export abstract class SRTFile implements ISRFile {
             result = str === "rtl" ? TextDirection.Rtl : TextDirection.Ltr;
         }
         return result;
+    }
+
+    // For parsing only. Read-modify-write operations must use read().
+    cachedRead(): Promise<string> {
+        return this.vault.cachedRead(this.file);
     }
 
     /**

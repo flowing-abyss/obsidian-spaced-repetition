@@ -62,44 +62,71 @@ export class NoteQuestionParser {
         const hasTopicPaths: boolean =
             tagCacheList.some((item) => SettingsUtil.isFlashcardTag(this.settings, item)) ||
             folderTopicPath.hasPath;
-        if (hasTopicPaths) {
-            // Reading the file is relatively an expensive operation, so we only do this when needed
-            const noteText: string = await noteFile.read();
+        if (!hasTopicPaths) {
+            this.questionList = [];
+            return this.questionList;
+        }
 
-            // Now that we know there are relevant flashcard tags in the file, we can get the more detailed info
-            // that includes the line numbers of each tag
-            const tagCompleteList: TagCache[] = noteFile.getAllTagsFromText();
+        const text = await noteFile.cachedRead();
+        this.parseNoteText(
+            text,
+            defaultTextDirection,
+            folderTopicPath,
+            onlyKeepQuestionsWithTopicPath,
+        );
 
-            // The following analysis can require fair computation.
-            // There is no point doing it if there aren't any topic paths
-            [this.frontmatterText, this.contentText] = splitNoteIntoFrontmatterAndContent(noteText);
-
-            // Create the question list
-            let textDirection: TextDirection = noteFile.getTextDirection();
-            if (textDirection === TextDirection.Unspecified) textDirection = defaultTextDirection;
-            this.questionList = this.doCreateQuestionList(
-                noteText,
-                textDirection,
-                folderTopicPath,
-                this.tagCacheList,
-            );
-
-            // For each question, determine it's TopicPathList
-            [this.frontmatterTopicPathList, this.contentTopicPathInfo] =
-                this.analyseTagCacheList(tagCompleteList);
-
-            for (const question of this.questionList) {
-                question.topicPathList = this.determineQuestionTopicPathList(question);
+        // Excess schedule entries trigger an automatic rewrite. Never base that repair
+        // on a stale cache entry if the note has been edited since it was cached.
+        if (this.questionList.some((question) => question.hasChanged)) {
+            const currentText = await noteFile.read();
+            if (currentText !== text) {
+                this.parseNoteText(
+                    currentText,
+                    defaultTextDirection,
+                    folderTopicPath,
+                    onlyKeepQuestionsWithTopicPath,
+                );
             }
-
-            // Now only keep questions that have a topic list
-            if (onlyKeepQuestionsWithTopicPath) {
-                this.questionList = this.questionList.filter((q) => q.topicPathList);
-            }
-        } else {
-            this.questionList = [] as Question[];
         }
         return this.questionList;
+    }
+
+    private parseNoteText(
+        noteText: string,
+        defaultTextDirection: TextDirection,
+        folderTopicPath: TopicPath,
+        onlyKeepQuestionsWithTopicPath: boolean,
+    ): void {
+        // Now that we know there are relevant flashcard tags in the file, we can get the more detailed info
+        // that includes the line numbers of each tag
+        const tagCompleteList: TagCache[] = this.noteFile.getAllTagsFromText();
+
+        // The following analysis can require fair computation.
+        // There is no point doing it if there aren't any topic paths
+        [this.frontmatterText, this.contentText] = splitNoteIntoFrontmatterAndContent(noteText);
+
+        // Create the question list
+        let textDirection: TextDirection = this.noteFile.getTextDirection();
+        if (textDirection === TextDirection.Unspecified) textDirection = defaultTextDirection;
+        this.questionList = this.doCreateQuestionList(
+            noteText,
+            textDirection,
+            folderTopicPath,
+            this.tagCacheList,
+        );
+
+        // For each question, determine it's TopicPathList
+        [this.frontmatterTopicPathList, this.contentTopicPathInfo] =
+            this.analyseTagCacheList(tagCompleteList);
+
+        for (const question of this.questionList) {
+            question.topicPathList = this.determineQuestionTopicPathList(question);
+        }
+
+        // Now only keep questions that have a topic list
+        if (onlyKeepQuestionsWithTopicPath) {
+            this.questionList = this.questionList.filter((q) => q.topicPathList);
+        }
     }
 
     private doCreateQuestionList(
